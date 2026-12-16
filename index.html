@@ -22,14 +22,37 @@
   <script type="module">
     const form = document.querySelector("form");
     const result = document.querySelector("#result");
+    const topicNames = { delivery: "Доставка", pricing: "Цена", other: "Другое" };
+    let latestRequest = 0;
+
+    function describe(body) {
+      if (body?.status === "ready") {
+        return `Тема: ${topicNames[body.topic]}\n\nЧерновик ответа:\n${body.draft}`;
+      }
+      if (body?.status === "manual_review") {
+        return "AI не подготовил черновик. Прочитайте заявку и ответьте клиенту вручную.";
+      }
+      if (body?.status === "invalid_input") return "Введите текст заявки.";
+      return "Ошибка сервера. Попробуйте ещё раз.";
+    }
+
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const reply = await fetch("/api/triage", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: document.querySelector("#message").value }),
-      });
-      result.textContent = JSON.stringify(await reply.json(), null, 2);
+      const request = ++latestRequest;
+      result.textContent = "Разбираем заявку…";
+      let message;
+      try {
+        const reply = await fetch("/api/triage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: document.querySelector("#message").value }),
+        });
+        message = describe(await reply.json());
+      } catch {
+        message = "Сервер недоступен. Проверьте соединение и попробуйте ещё раз.";
+      }
+      // A slower earlier request must not overwrite the answer to a newer one.
+      if (request === latestRequest) result.textContent = message;
     });
   </script>
 </body>
